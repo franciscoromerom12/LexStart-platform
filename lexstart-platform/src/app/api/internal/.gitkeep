@@ -1,0 +1,2 @@
+# API interna: /api/internal/<recurso>/route.ts
+# Autenticación obligatoria; no lógica de negocio; llamar a services.

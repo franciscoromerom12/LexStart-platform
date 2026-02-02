@@ -1,0 +1,2 @@
+# Componentes por recurso: components/features/<recurso>/NombreComponente.tsx
+# "use client"; usan hooks; no fetch directo ni Supabase.

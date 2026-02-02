@@ -1,0 +1,2 @@
+# Componentes UI genéricos: botones, inputs, modals.
+# "use client"; usan hooks; no fetch directo ni Supabase.

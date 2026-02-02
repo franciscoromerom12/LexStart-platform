@@ -1,0 +1,2 @@
+# Hooks de cliente: use<Recurso>Detail, use<Recurso>Form, etc.
+# Estado + fetch() a /api/internal/*; no service ni repository ni Supabase.
