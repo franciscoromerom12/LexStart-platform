@@ -1,12 +1,18 @@
+import { redirect } from "next/navigation";
+import { getUser } from "@/lib/supabase/server";
+
 /**
  * Layout para rutas protegidas (backoffice).
- * Aquí irá la verificación de sesión (middleware o getServerSession).
- * Solo composición de UI; sin lógica de negocio.
+ * Verifica sesión en servidor y redirige a /login si no hay usuario.
  */
-export default function BackofficeLayout({
+export default async function BackofficeLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const user = await getUser();
+  if (!user) {
+    redirect("/login");
+  }
   return <>{children}</>;
 }

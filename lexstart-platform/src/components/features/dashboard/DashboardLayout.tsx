@@ -41,9 +41,10 @@ export function DashboardLayout({ children, navItems, title }: DashboardLayoutPr
   const router = useRouter();
   const pathname = usePathname();
 
-  const handleLogout = () => {
-    logout();
-    router.push('/');
+  const handleLogout = async () => {
+    await logout();
+    router.push("/");
+    router.refresh();
   };
 
   return (

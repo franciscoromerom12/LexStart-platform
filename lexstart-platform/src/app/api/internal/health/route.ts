@@ -1,26 +1,22 @@
 import { NextResponse } from "next/server";
-import { createServerServices } from "@/lib/services/server";
+import { getUser } from "@/lib/supabase/server";
 
 /**
- * GET /api/internal/health — Prueba de conexión a Supabase.
- * No es un recurso de negocio; solo verifica que el cliente puede hablar con el proyecto.
+ * GET /api/internal/health — Requiere sesión válida (cookie JWT).
+ * Sin sesión: 401. Con sesión: 200 y { ok, data: { supabase, user } }.
  */
 export async function GET() {
   try {
-    const { _supabase } = createServerServices();
-    // Prueba mínima: obtener sesión (no requiere tablas)
-    const { error } = await _supabase.auth.getSession();
-
-    if (error) {
+    const user = await getUser();
+    if (!user) {
       return NextResponse.json(
-        { ok: false, error: { message: error.message, code: error.code } },
-        { status: 502 }
+        { ok: false, error: { message: "No autenticado" } },
+        { status: 401 }
       );
     }
-
     return NextResponse.json({
       ok: true,
-      data: { supabase: "connected" },
+      data: { supabase: "connected", user: { id: user.id, email: user.email } },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error desconocido";

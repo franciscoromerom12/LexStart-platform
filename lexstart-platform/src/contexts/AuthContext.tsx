@@ -5,9 +5,12 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useCallback,
   type ReactNode,
 } from "react";
 import type { User, UserRole } from "@/types";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/client";
 
 interface AuthContextType {
   user: User | null;
@@ -19,72 +22,52 @@ interface AuthContextType {
     role: UserRole,
     name: string
   ) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const mockUsers: User[] = [
-  {
-    id: "1",
-    email: "estudiante@demo.com",
-    role: "student",
-    name: "María García",
-    createdAt: new Date(),
-  },
-  {
-    id: "2",
-    email: "estudio@demo.com",
-    role: "firm",
-    name: "Bufete Legal Asociados",
-    createdAt: new Date(),
-  },
-  {
-    id: "3",
-    email: "admin@demo.com",
-    role: "admin",
-    name: "Administrador",
-    createdAt: new Date(),
-  },
-];
+function mapSupabaseUser(sb: SupabaseUser | null): User | null {
+  if (!sb) return null;
+  const meta = sb.user_metadata ?? {};
+  return {
+    id: sb.id,
+    email: sb.email ?? "",
+    role: (meta.role as UserRole) ?? "student",
+    name: (meta.name as string) ?? sb.email?.split("@")[0] ?? "",
+    createdAt: sb.created_at ? new Date(sb.created_at) : new Date(),
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const storedUser = typeof window !== "undefined" ? localStorage.getItem("lextstart_user") : null;
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch {
-        localStorage.removeItem("lextstart_user");
-      }
-    }
-    setIsLoading(false);
+  const syncUser = useCallback(() => {
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(mapSupabaseUser(session?.user ?? null));
+      setIsLoading(false);
+    });
   }, []);
 
-  const login = async (email: string, password: string) => {
-    setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
+  useEffect(() => {
+    const supabase = createClient();
+    syncUser();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      syncUser();
+    });
+    return () => subscription.unsubscribe();
+  }, [syncUser]);
 
-    const foundUser = mockUsers.find((u) => u.email === email);
-    if (foundUser) {
-      setUser(foundUser);
-      localStorage.setItem("lextstart_user", JSON.stringify(foundUser));
-    } else {
-      const newUser: User = {
-        id: Date.now().toString(),
-        email,
-        role: "student",
-        name: email.split("@")[0],
-        createdAt: new Date(),
-      };
-      setUser(newUser);
-      localStorage.setItem("lextstart_user", JSON.stringify(newUser));
-    }
-    setIsLoading(false);
+  const login = async (email: string, password: string) => {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    // Estado se actualiza por onAuthStateChange
   };
 
   const register = async (
@@ -93,22 +76,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role: UserRole,
     name: string
   ) => {
-    setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-
-    const newUser: User = {
-      id: Date.now().toString(),
+    const supabase = createClient();
+    const { error } = await supabase.auth.signUp({
       email,
-      role,
-      name,
-      createdAt: new Date(),
-    };
-    setUser(newUser);
-    localStorage.setItem("lextstart_user", JSON.stringify(newUser));
-    setIsLoading(false);
+      password,
+      options: { data: { role, name } },
+    });
+    if (error) throw error;
+    // Si el proyecto requiere confirmación por email, el usuario no tendrá sesión hasta confirmar
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
     setUser(null);
     if (typeof window !== "undefined") {
       localStorage.removeItem("lextstart_user");
