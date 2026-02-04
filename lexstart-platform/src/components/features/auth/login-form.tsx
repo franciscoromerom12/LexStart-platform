@@ -36,7 +36,11 @@ export function LoginForm() {
       });
 
       if (error) {
-        toast.error(error.message ?? "Error al iniciar sesión. Intenta de nuevo.");
+        const msg =
+          error.message === "Email not confirmed"
+            ? "Correo no confirmado. Revisa tu bandeja o desactiva «Confirmar email» en Supabase (Auth → Providers → Email)."
+            : error.message ?? "Error al iniciar sesión. Intenta de nuevo.";
+        toast.error(msg);
         return;
       }
 
